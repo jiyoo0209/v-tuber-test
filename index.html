@@ -73,7 +73,7 @@ main.out #vid{display:none}
 <div id="out"><span>작은 창에 띄웠습니다.<br>이 탭은 닫지 말고 그대로 두세요.</span></div>
 <div id="cbox" hidden><video id="vid" playsinline muted aria-label="내 카메라 화면"></video><p id="cst" role="status" hidden></p></div>
 <div id="dock">
-<div id="ctl"><button id="pip" aria-pressed="false" hidden>작은 창으로 띄우기</button><button id="zero" hidden>정면 다시 맞추기</button><button id="eyeb" hidden>내 화면 숨기기</button></div>
+<div id="ctl"><button id="pip" aria-pressed="false" hidden>작은 창으로 띄우기</button><button id="zero" hidden>정면 다시 맞추기</button><button id="shut" hidden>눈 감기 맞추기</button><button id="eyeb" hidden>내 화면 숨기기</button></div>
 <p id="hint">화면을 끌면 고개와 시선이 따라옵니다</p>
 <div class="row" id="act" role="group" aria-label="표정과 동작">
 <button id="talk" aria-pressed="false">말하기</button><button id="smile" aria-pressed="false">미소</button><button id="cool" aria-pressed="false">유혹</button><button id="wink">윙크</button><button id="wow">놀람</button></div>
@@ -338,7 +338,7 @@ const VOW={rest:[33,.4,.4],a:[43.3,25.2,36.2],i:[45,9,15],u:[20,12,20],e:[44,15,
 const eC=[1,1];
 // 작은 창(항상 위)과 방송용 주소(?obs): 캐릭터만 보이는 화면입니다
 const Q_=new URLSearchParams(location.search),APP=window.tokki||null,LIVE=Q_.has('obs')||!!APP;
-let hp=null,hpT=0;   // PC 프로그램: 마우스 아래에 캐릭터가 있는지 확인할 위치
+let share=null,hp=null,hpT=0;   // PC 프로그램: 마우스 아래에 캐릭터가 있는지 확인할 위치
 let win=window,box=stage,loop=0,frame=null;
 const go=()=>{const id=++loop,w=win,f=t=>{if(id!==loop)return;frame(t);w.requestAnimationFrame(f)};w.requestAnimationFrame(f)};
 // ---------- 캠 모션 캡처 ----------
@@ -353,7 +353,7 @@ const smooth=(k,v,dt,fc,beta)=>{const e=euro[k];if(!e){euro[k]={v,d:0};return v}
 const measure=(lm,w,h)=>{
   const P=i=>[w-lm[i].x*w,lm[i].y*h,lm[i].z*w],mid=(a,b)=>P(a).map((v,i)=>(v+P(b)[i])/2);
   const ax_=uni(v3(P(33),P(263))),dn0=v3(P(152),P(10)),dn=uni(dn0.map((v,i)=>v-dot(dn0,ax_)*ax_[i])),fw=crs(ax_,dn).map(v=>-v),s=len(v3(P(33),P(263)));
-  const eye=(o,i,u,d)=>u.reduce((a,k,j)=>a+len(v3(P(k),P(d[j]))),0)/u.length/len(v3(P(o),P(i)));
+  const eye=(o,i,u,d)=>Math.max(0,u.reduce((a,k,j)=>a+dot(v3(P(d[j]),P(k)),dn),0))/u.length/len(v3(P(o),P(i)));
   const gaze=(o,i,c)=>{const m=mid(o,i),e=v3(P(c),m),l=len(v3(P(o),P(i)));return[dot(e,ax_)/l,dot(e,dn)/l]};
   const g0=gaze(263,362,473),g1=gaze(33,133,468),near=fw[0]>0?0:1,g=near?g1:g0,sk=Math.abs(fw[0])>.3?1:.5,G=[0,1].map(i=>g[i]*sk+(near?g0:g1)[i]*(1-sk));
   const up=(b,o,i)=>-dot(v3(P(b),mid(o,i)),dn)/s,nose=P(2);
@@ -363,7 +363,22 @@ const measure=(lm,w,h)=>{
 // 눈 감음 판정: 감는 기준과 뜨는 기준을 다르게 두고, 뜬 직후에는 다시 감지 않습니다. 'dull'은 더 둔하게
 let blinkMode=Q_.get('blink')||'normal',lids={},hist={},wkT=0,slow=1;
 const med=(k,v)=>{const h=hist[k]||(hist[k]=[]);h.push(v);if(h.length>3)h.shift();return[...h].sort((p,q)=>p-q)[h.length>>1]};
-const lid=(k,o,t)=>{const s=lids[k]||(lids[k]={c:false,t:-9}),[lo,hi]=blinkMode==='dull'?[.40,.58]:[.50,.68];if(s.c?o>hi:o<lo&&(t-s.t>.25||o<lo-.2)){s.c=!s.c;s.t=t}return s.c};
+// open=뜬 눈의 최근 값, sg=떨림 크기, lvl=감은 동안의 최저값, shut0=이 사용자가 완전히 감았을 때의 값(사용하면서 배웁니다)
+const SENS={sens:[.56,2.6,.10],normal:[.46,3.2,.13],dull:[.30,4.2,.20]};
+let shut0=null,shutT=0,shutV=[];try{const v=parseFloat(localStorage.getItem('shut0'));if(v>=0&&v<.9)shut0=v}catch(e){}
+let seenShut=.45;
+const lid=(k,o,t,dt)=>{
+  const s=lids[k]||(lids[k]={c:false,t:-9,open:1,sg:.03,lvl:1,p:o}),[fr,ns,mn]=SENS[blinkMode]||SENS.normal,z=shut0===null?seenShut:shut0,at=z+(1-z)*fr;
+  if(!s.c){
+    // 감는 기준: 완전히 감은 값 쪽으로 충분히 내려가고, 조금 전 뜬 눈보다 떨림 이상으로 줄었을 때
+    const drop=o<s.open-Math.max(mn,ns*s.sg),sure=o<z+(1-z)*fr*.55;
+    if(o<at&&(drop||sure)&&(t-s.t>.18||sure)){s.c=true;s.t=t;s.lvl=o}
+    else{s.sg+=(Math.min(.12,Math.abs(o-s.p))-s.sg)*(1-Math.exp(-dt/2));s.open+=(cl(o,.4,1.3)-s.open)*(1-Math.exp(-dt/.45))}
+  }else{
+    s.lvl=Math.min(s.lvl,o);if(k==='b'&&s.lvl<seenShut&&shut0===null)seenShut+=(s.lvl-seenShut)*.12;
+    if(t-s.t>.07&&o>s.lvl+Math.max(.10,(Math.max(s.open,at+.05)-s.lvl)*.5)){s.c=false;s.t=t}
+  }
+  s.p=o;return s.c};
 const drive=(m,t)=>{
   const dt=cl(t-FT.t,.008,.2);FT.t=t;FT.ok=true;
   // 처음 1초쯤은 편하게 정면을 보는 자세를 재서 기준으로 삼습니다
@@ -373,10 +388,12 @@ const drive=(m,t)=>{
   // 눈: 떨림에 깜빡이지 않도록, 확실히 감았을 때만 감고 확실히 떴을 때만 뜹니다
   const cp=(1-.16*Math.max(0,FT.y))*(1-.15*FT.s),ax_=Math.abs(d('x'))/D,side=cl((ax_-8)/10),raw=k=>med('e'+k,m['e'+k]/(base['e'+k]*cp));
   const o0=raw(0),o1=raw(1),avg=(o0+o1)/2,o=mix(avg,d('x')>0?o1:o0,side);   // 고개를 돌리면 카메라에 가까운 눈을 봅니다
-  if(o>.7&&o<1.35)for(const k of[0,1])base['e'+k]*=1+cl((k?o1:o0)-1,-.3,.3)*(1-Math.exp(-dt/6));   // 자세나 조명이 바뀌면 뜬 눈의 기준도 천천히 맞춥니다
-  const both=lid('b',o,t),l0=lid('0',o0,t),l1=lid('1',o1,t);
-  wkT=side<.4&&Math.abs(o0-o1)>.3&&Math.max(o0,o1)>.72&&l0!==l1&&!both?wkT+dt:0;
-  slow+=(cl(o,.4,1.3)-slow)*(1-Math.exp(-dt/.5));const lv=mix(.72,1,sm(.52,.78,slow))+cl((slow-1.15)*.6,0,.1);
+  if(!(lids.b&&lids.b.c)&&o>.8&&o<1.35)for(const k of[0,1])base['e'+k]*=1+cl((k?o1:o0)-1,-.3,.3)*(1-Math.exp(-dt/6));   // 자세나 조명이 바뀌면 뜬 눈의 기준도 천천히 맞춥니다
+  const both=lid('b',o,t,dt),l0=lid('0',o0,t,dt),l1=lid('1',o1,t,dt);
+  // '눈 감기 맞추기': 3초 동안 감은 눈을 재서 기억합니다
+  if(shutT){const e=t-shutT;if(e>1&&e<2.8)shutV.push(o);if(e>=2.8){shutT=0;const v=shutV.sort((p,q)=>p-q)[shutV.length>>1];beep();if(v===undefined||v>.85)flash('감은 눈이 잘 구분되지 않습니다. 카메라에 가까이, 얼굴을 밝게 하고 다시 해 주세요');else{shut0=Math.max(0,v);lids={};try{localStorage.setItem('shut0',shut0)}catch(e){}flash('감은 눈을 기억했습니다')}}}
+  wkT=side<.4&&Math.abs(o0-o1)>.3&&Math.max(o0,o1)>.72&&(l0!==l1)?wkT+dt:0;
+  if(!both)slow+=(cl(o,.4,1.3)-slow)*(1-Math.exp(-dt/.5));const lv=mix(.75,1,sm(.45,.72,slow))+cl((slow-1.15)*.6,0,.1);
   FT.e=wkT>.1?[l0?0:lv,l1?0:lv]:both?[0,0]:[lv,lv];
   const lit=!both&&o>.6;if(lit){FT.gx=cl(smooth('gx',d('gx'),dt,1.6,8)*95,-15,15);FT.gy=cl(smooth('gy',d('gy'),dt,1.2,6)*70,-8,8)}
   // 입: 벌린 정도, 좌우 너비, 입꼬리
@@ -384,12 +401,15 @@ const drive=(m,t)=>{
   FT.s=sm(.18,.85,cl(-smooth('c',d('c'),dt,2,4)/.075,0,1)*.75+cl(w/.22,0,1)*.45);
   FT.b=[0,1].map(k=>cl(-smooth('b'+k,d('b'+k),dt,1.5,5)*130,-11,6));
 };
-const say=t=>{$('cst').textContent=t;$('cst').hidden=!t};
+let flashT=0;
+const say=t=>{if(performance.now()<flashT)return;$('cst').textContent=t;$('cst').hidden=!t};
+const flash=t=>{flashT=0;say(t);flashT=performance.now()+3500};
+const beep=()=>{try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();g.gain.value=.08;o.frequency.value=880;o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.18);o.onended=()=>a.close()}catch(e){}};
 const lib=()=>new Promise((ok,no)=>{if(window.FaceMesh)return ok();const s=document.createElement('script');s.src='mp/face_mesh.js';s.onload=ok;s.onerror=no;document.head.append(s)});
 let mesh=null,vs=null,run=0,wl=null;
 const vid=$('vid');
 async function camOn(){
-  const me=++run;FT.on=true;FT.ok=false;FT.t=-9;base=null;cal=[];euro={};$('cam').setAttribute('aria-pressed',true);$('hint').hidden=true;$('cbox').hidden=$('zero').hidden=$('eyeb').hidden=false;say('카메라를 켜는 중입니다');
+  const me=++run;FT.on=true;FT.ok=false;FT.t=-9;base=null;cal=[];euro={};$('cam').setAttribute('aria-pressed',true);$('hint').hidden=true;$('cbox').hidden=$('zero').hidden=$('shut').hidden=$('eyeb').hidden=false;say('카메라를 켜는 중입니다');
   const stop=m=>{if(me===run){camOff();$('hint').hidden=false;$('hint').style.visibility='visible';$('hint').textContent=m;if(LIVE)setTimeout(()=>{$('hint').hidden=true},9000)}};
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return stop('이 앱에서는 카메라를 쓸 수 없습니다. Chrome이나 Safari로 열어 주세요.');
   let st;try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{...(camId?{deviceId:{ideal:camId}}:{facingMode:'user'}),width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}})}
@@ -404,14 +424,15 @@ async function camOn(){
   try{wl=await navigator.wakeLock.request('screen')}catch(e){}
   let seen=-1,bad=0;
   while(me===run){
-    if(vid.readyState>=2&&vid.videoWidth&&vid.currentTime!==seen){seen=vid.currentTime;try{await mesh.send({image:vid});bad=0;if(FT.ok&&base)say('')}catch(e){if(++bad>20){console.error(e);mesh=null;return stop('얼굴 인식이 멈췄습니다. 캠을 다시 눌러 주세요.')}}}
+    if(vid.readyState>=2&&vid.videoWidth&&vid.currentTime!==seen){seen=vid.currentTime;try{await mesh.send({image:vid});bad=0;if(FT.ok&&base&&!shutT)say('')}catch(e){if(++bad>20){console.error(e);mesh=null;return stop('얼굴 인식이 멈췄습니다. 캠을 다시 눌러 주세요.')}}}
     await new Promise(r=>win.setTimeout(r,8));
   }
 }
-function camOff(){run++;FT.on=FT.ok=false;if(vs)vs.getTracks().forEach(t=>t.stop());vs=null;vid.srcObject=null;if(wl)wl.release().catch(()=>{});wl=null;$('cam').setAttribute('aria-pressed',false);$('cbox').hidden=$('zero').hidden=$('eyeb').hidden=true}
+function camOff(){run++;FT.on=FT.ok=false;if(vs)vs.getTracks().forEach(t=>t.stop());vs=null;vid.srcObject=null;if(wl)wl.release().catch(()=>{});wl=null;$('cam').setAttribute('aria-pressed',false);$('cbox').hidden=$('zero').hidden=$('shut').hidden=$('eyeb').hidden=true}
 $('cam').addEventListener('click',()=>FT.on?camOff():camOn());
 $('zero').addEventListener('click',()=>{base=null;cal=[];say('정면을 편하게 봐 주세요')});
 $('eyeb').addEventListener('click',()=>{const h=$('cbox').classList.toggle('min');$('eyeb').textContent=h?'내 화면 보기':'내 화면 숨기기'});
+$('shut').addEventListener('click',()=>{if(!FT.ok||!base){flash('얼굴이 인식된 뒤에 눌러 주세요');return}shutV=[];flashT=0;say('지금 눈을 감고 신호음이 날 때까지 기다려 주세요');shutT=performance.now()/1000});
 
 async function start(){
   const gl=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:true});
@@ -503,7 +524,8 @@ async function start(){
     }
   };
   frame=t=>{let dt=cl((t-last)/1000||0,0,.05);last=t;const n=Math.ceil(dt/.008);for(let i=0;i<n;i++)step(dt/n);draw();
-    if(hp&&t-hpT<400){const px=new Uint8Array(4),k=cv.width/box.clientWidth;gl.readPixels(Math.round(hp[0]*k),cv.height-1-Math.round(hp[1]*k),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);APP.hit(px[3]>24)}};
+    if(hp&&t-hpT<400){const px=new Uint8Array(4),k=cv.width/box.clientWidth;gl.readPixels(Math.round(hp[0]*k),cv.height-1-Math.round(hp[1]*k),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);APP.hit(px[3]>24)}
+    if(share&&!share.closed&&share.paint)share.paint(cv)};
   go();if(LIVE&&!(APP&&Q_.get('cam')==='0'))camOn();if(APP)APP.ready()
 }
 
@@ -536,7 +558,7 @@ if(APP){
   cv.addEventListener('pointerup',off);cv.addEventListener('pointercancel',off);
   addEventListener('wheel',e=>APP.zoom(e.deltaY<0?1:-1));addEventListener('contextmenu',e=>{e.preventDefault();cams().then(l=>{st();APP.menu(l)})});
   const cams=async()=>{try{return(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').map(d=>({id:d.deviceId,name:d.label||'카메라'}))}catch(e){return[]}};
-  APP.on((c,v)=>{if(c==='cur'){hp=v;hpT=performance.now();return}if(c==='view')S.view=v;else if(c==='blink')blinkMode=v;else if(c==='cam'){if(v!==FT.on)v?camOn():camOff()}else if(c==='camera'){camId=v;if(FT.on)camOff();camOn()}else if($(c))$(c).click();st()});
+  APP.on((c,v)=>{if(c==='cur'){hp=v;hpT=performance.now();return}if(c==='share'){if(share&&!share.closed&&share.pick)share.pick();else share=window.open('share.html','share');return}if(c==='view')S.view=v;else if(c==='blink')blinkMode=v;else if(c==='cam'){if(v!==FT.on)v?camOn():camOff()}else if(c==='camera'){camId=v;if(FT.on)camOff();camOn()}else if($(c))$(c).click();st()});
 }
 if(window.documentPictureInPicture&&!LIVE){
   $('pip').hidden=false;
