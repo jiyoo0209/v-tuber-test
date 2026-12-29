@@ -59,13 +59,20 @@ button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
 #cbox{position:absolute;top:58px;left:12px;display:grid;gap:6px;justify-items:start}
 #vid{width:96px;height:72px;object-fit:cover;border-radius:12px;background:#0006;transform:scaleX(-1)}
 #cbox.min #vid{position:absolute;opacity:0;pointer-events:none}
-#ctl{display:flex;gap:6px;pointer-events:auto}
+main{--bgc:#2b1f35}main[data-bg=lilac]{--bgc:#b79bdf}main[data-bg=green]{--bgc:#00b140}
+#out{display:none;position:absolute;inset:0;place-content:center;text-align:center;padding:24px}
+main.out #out{display:grid}
+main.out #vid{display:none}
+.live,.live body,.live main{background:transparent!important}
+.live #sky,.live header,.live .row,.live #ctl,.live #vid{display:none!important}
+#ctl{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;pointer-events:auto}
 #ctl button{height:44px;padding:0 14px;border:0;border-radius:22px;background:#241a2dd9;color:var(--milk);font:inherit;font-size:14px;cursor:pointer}
 #cst{margin:0;padding:4px 12px;border-radius:14px;background:var(--lilac);color:var(--ink);font-size:14px}
 </style>
+<div id="out"><span>작은 창에 띄웠습니다.<br>이 탭은 닫지 말고 그대로 두세요.</span></div>
 <div id="cbox" hidden><video id="vid" playsinline muted aria-label="내 카메라 화면"></video><p id="cst" role="status" hidden></p></div>
 <div id="dock">
-<div id="ctl" hidden><button id="zero">정면 다시 맞추기</button><button id="eyeb">내 화면 숨기기</button></div>
+<div id="ctl"><button id="pip" aria-pressed="false" hidden>작은 창으로 띄우기</button><button id="zero" hidden>정면 다시 맞추기</button><button id="eyeb" hidden>내 화면 숨기기</button></div>
 <p id="hint">화면을 끌면 고개와 시선이 따라옵니다</p>
 <div class="row" id="act" role="group" aria-label="표정과 동작">
 <button id="talk" aria-pressed="false">말하기</button><button id="smile" aria-pressed="false">미소</button><button id="cool" aria-pressed="false">유혹</button><button id="wink">윙크</button><button id="wow">놀람</button></div>
@@ -326,6 +333,10 @@ const YAW=.78;
 const VOW={rest:[33,.4,.4],a:[43.3,25.2,36.2],i:[45,9,15],u:[20,12,20],e:[44,15,26],o:[29,19,32]};
 
 const eC=[1,1];
+// 작은 창(항상 위)과 방송용 주소(?obs): 캐릭터만 보이는 화면입니다
+const Q_=new URLSearchParams(location.search),LIVE=Q_.has('obs');
+let win=window,box=stage,loop=0,frame=null;
+const go=()=>{const id=++loop,w=win,f=t=>{if(id!==loop)return;frame(t);w.requestAnimationFrame(f)};w.requestAnimationFrame(f)};
 // ---------- 캠 모션 캡처 ----------
 // 얼굴 인식은 이 기기 안에서만 처리하며, 영상을 저장하거나 전송하지 않습니다.
 // 인식 도구: MediaPipe Face Mesh 0.4 (Google, Apache-2.0), mp 폴더의 파일을 '캠'을 누를 때만 불러옵니다.
@@ -367,7 +378,7 @@ const lib=()=>new Promise((ok,no)=>{if(window.FaceMesh)return ok();const s=docum
 let mesh=null,vs=null,run=0,wl=null;
 const vid=$('vid');
 async function camOn(){
-  const me=++run;FT.on=true;FT.ok=false;FT.t=-9;base=null;cal=[];euro={};$('cam').setAttribute('aria-pressed',true);$('hint').hidden=true;$('cbox').hidden=$('ctl').hidden=false;say('카메라를 켜는 중입니다');
+  const me=++run;FT.on=true;FT.ok=false;FT.t=-9;base=null;cal=[];euro={};$('cam').setAttribute('aria-pressed',true);$('hint').hidden=true;$('cbox').hidden=$('zero').hidden=$('eyeb').hidden=false;say('카메라를 켜는 중입니다');
   const stop=m=>{if(me===run){camOff();$('hint').hidden=false;$('hint').style.visibility='visible';$('hint').textContent=m}};
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return stop('이 앱에서는 카메라를 쓸 수 없습니다. Chrome이나 Safari로 열어 주세요.');
   let st;try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}})}
@@ -383,10 +394,10 @@ async function camOn(){
   let seen=-1,bad=0;
   while(me===run){
     if(vid.readyState>=2&&vid.videoWidth&&vid.currentTime!==seen){seen=vid.currentTime;try{await mesh.send({image:vid});bad=0;if(FT.ok&&base)say('')}catch(e){if(++bad>20){console.error(e);mesh=null;return stop('얼굴 인식이 멈췄습니다. 캠을 다시 눌러 주세요.')}}}
-    await new Promise(r=>setTimeout(r,8));
+    await new Promise(r=>win.setTimeout(r,8));
   }
 }
-function camOff(){run++;FT.on=FT.ok=false;if(vs)vs.getTracks().forEach(t=>t.stop());vs=null;vid.srcObject=null;if(wl)wl.release().catch(()=>{});wl=null;$('cam').setAttribute('aria-pressed',false);$('cbox').hidden=$('ctl').hidden=true}
+function camOff(){run++;FT.on=FT.ok=false;if(vs)vs.getTracks().forEach(t=>t.stop());vs=null;vid.srcObject=null;if(wl)wl.release().catch(()=>{});wl=null;$('cam').setAttribute('aria-pressed',false);$('cbox').hidden=$('zero').hidden=$('eyeb').hidden=true}
 $('cam').addEventListener('click',()=>FT.on?camOff():camOn());
 $('zero').addEventListener('click',()=>{base=null;cal=[];say('정면을 편하게 봐 주세요')});
 $('eyeb').addEventListener('click',()=>{const h=$('cbox').classList.toggle('min');$('eyeb').textContent=h?'내 화면 보기':'내 화면 숨기기'});
@@ -458,10 +469,10 @@ async function start(){
     const tb=S.talk?1.8*Math.sin(T*3.1):0;bL.to(-8*wide.v-3*smile.v+tb+(fc?FT.b[0]:0),dt);bR.to(-8*wide.v-3*smile.v+tb*.7+(fc?FT.b[1]:0)+(S.wink>0?4:0),dt);
   };
   const draw=()=>{
-    const dpr=Math.min(devicePixelRatio||1,2.5),w=stage.clientWidth,h=stage.clientHeight;
+    const bare=LIVE||win!==window,dpr=Math.min(win.devicePixelRatio||1,2.5),w=Math.max(1,box.clientWidth),h=Math.max(1,box.clientHeight);
     if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
     gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-    const b=VIEWS[S.view],tp=52,bo=S.view==='full'?$('dock').offsetHeight:S.view==='half'?70:$('dock').offsetHeight*.8,z=Math.min(w/(b[2]-b[0]),(h-tp-bo)/(b[3]-b[1]));
+    const b=VIEWS[S.view],tp=bare?6:52,bo=bare?0:S.view==='full'?$('dock').offsetHeight:S.view==='half'?70:$('dock').offsetHeight*.8,z=Math.min(w/(b[2]-b[0]),(h-tp-bo)/(b[3]-b[1]));
     const tc=[(b[0]+b[2])/2,(b[1]+b[3])/2+((bo-tp)/2)/z,Math.log(z)];if(!cam)cam=tc;cam=cam.map((c,i)=>c+(tc[i]-c)*(calm?1:.12));const s=Math.exp(cam[2]);
     const live=calm&&!S.ptr?0:1,br=.5+.5*Math.sin(T*1.9),au=live&&S.auto;
     const pv=new Float32Array(SWING.length*3);SWING.forEach((o,i)=>{let a=pend[i].v;if(au)a+=i===0?.02*Math.sin(T*1.1):i===2?.04*Math.sin(T*1.4+1):i===3?.03*Math.sin(T*1.7):i>12&&i<15?.008*Math.sin(T*.9+i):.015*Math.sin(T*1.5+i);
@@ -480,8 +491,8 @@ async function start(){
       gl.bindVertexArray(L.vao);gl.drawElements(gl.TRIANGLES,L.count,gl.UNSIGNED_INT,0);
     }
   };
-  const frame=t=>{let dt=Math.min(.05,(t-last)/1000||0);last=t;const n=Math.ceil(dt/.008);for(let i=0;i<n;i++)step(dt/n);draw();requestAnimationFrame(frame)};
-  requestAnimationFrame(frame);
+  frame=t=>{let dt=cl((t-last)/1000||0,0,.05);last=t;const n=Math.ceil(dt/.008);for(let i=0;i<n;i++)step(dt/n);draw()};
+  go();if(LIVE)camOn();
 }
 
 // ---------- 조작 ----------
@@ -499,7 +510,22 @@ tog('auto','auto');$('auto').setAttribute('aria-pressed',S.auto);
 $('wink').addEventListener('click',()=>{S.wink=.6});
 $('wow').addEventListener('click',()=>{S.wow=1.1;bob.s=-420});
 const pick=(box,key,fn)=>$(box).addEventListener('click',e=>{const b=e.target.closest('[data-'+key+']');if(!b)return;$(box).querySelectorAll('[data-'+key+']').forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b.dataset[key])});
-pick('view','v',v=>S.view=v);pick('bg','bg',v=>stage.dataset.bg=v);
+const tint=()=>{if(win!==window)win.document.body.style.background=getComputedStyle(stage).getPropertyValue('--bgc')};
+pick('view','v',v=>S.view=v);pick('bg','bg',v=>{stage.dataset.bg=v;tint()});
+if(LIVE){document.documentElement.classList.add('live');S.view=VIEWS[Q_.get('view')]?Q_.get('view'):'half'}
+if(window.documentPictureInPicture&&!LIVE){
+  $('pip').hidden=false;
+  $('pip').addEventListener('click',async()=>{
+    if(win!==window){win.close();return}
+    let w;try{w=await documentPictureInPicture.requestWindow({width:360,height:480})}catch(e){return}
+    const d=w.document;d.title='토끼 버츄얼';d.body.style.cssText='margin:0;height:100vh;overflow:hidden;position:relative';
+    // 가려진 원래 탭에서는 브라우저가 화면 갱신을 멈추므로, 그림과 카메라를 작은 창으로 옮겨 계속 움직이게 합니다
+    const home=cv.nextSibling,vhome=vid.nextSibling,vp=vid.parentNode;
+    cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab';vid.style.cssText='position:absolute;width:2px;height:2px;opacity:.01;pointer-events:none';
+    d.body.append(cv,vid);vid.play().catch(()=>{});win=w;box=d.body;tint();stage.classList.add('out');$('pip').setAttribute('aria-pressed',true);$('pip').textContent='작은 창 닫기';go();
+    w.addEventListener('pagehide',()=>{win=window;box=stage;cv.style.cssText=vid.style.cssText='';stage.insertBefore(cv,home);vp.insertBefore(vid,vhome);if(vid.srcObject)vid.play().catch(()=>{});stage.classList.remove('out');$('pip').setAttribute('aria-pressed',false);$('pip').textContent='작은 창으로 띄우기';go()},{once:true});
+  });
+}
 start().catch(e=>{console.error(e);fail('시작하지 못했습니다. 새로고침해 주세요.')});
 }
 </script>
