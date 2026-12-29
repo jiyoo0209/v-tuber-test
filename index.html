@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>토끼 버츄얼 시제품</title>
-<meta name="claude:search" content="토끼 귀를 한 애니메이션풍 캐릭터 그림을 화면에서 직접 움직여 보는 2D 버츄얼 캐릭터 시제품입니다. 손가락으로 끌면 고개와 시선이 따라오고, 말하기, 미소, 유혹, 윙크, 놀람 버튼으로 표정을 바꿉니다. 얼굴, 상반신, 전신 화면과 배경색을 고를 수 있으며, Live2D나 VTuber 아바타 미리보기와 비슷합니다.">
+<meta name="claude:search" content="토끼 귀를 한 애니메이션풍 캐릭터 그림을 화면에서 직접 움직여 보는 2D 버츄얼 캐릭터 시제품입니다. 손가락으로 끌면 고개와 시선이 따라오고, 말하기, 미소, 유혹, 윙크, 놀람 버튼으로 표정을 바꿉니다. 캠 버튼을 누르면 카메라에 비친 내 얼굴의 고개, 눈, 입 움직임을 따라 합니다. 얼굴, 상반신, 전신 화면과 배경색을 고를 수 있으며, Live2D나 VTuber 아바타 미리보기와 비슷합니다.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap">
 <style>
@@ -54,12 +54,23 @@ h1{margin:0;font-size:17px;font-weight:400;line-height:1.3;text-shadow:0 1px 8px
 .row button:active{background:#ffffff26}
 button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
 </style>
+<style>
+[hidden]{display:none!important}
+#cbox{position:absolute;top:58px;left:12px;display:grid;gap:6px;justify-items:start}
+#vid{width:96px;height:72px;object-fit:cover;border-radius:12px;background:#0006;transform:scaleX(-1)}
+#cbox.min #vid{position:absolute;opacity:0;pointer-events:none}
+#ctl{display:flex;gap:6px;pointer-events:auto}
+#ctl button{height:44px;padding:0 14px;border:0;border-radius:22px;background:#241a2dd9;color:var(--milk);font:inherit;font-size:14px;cursor:pointer}
+#cst{margin:0;padding:4px 12px;border-radius:14px;background:var(--lilac);color:var(--ink);font-size:14px}
+</style>
+<div id="cbox" hidden><video id="vid" playsinline muted aria-label="내 카메라 화면"></video><p id="cst" role="status" hidden></p></div>
 <div id="dock">
+<div id="ctl" hidden><button id="zero">정면 다시 맞추기</button><button id="eyeb">내 화면 숨기기</button></div>
 <p id="hint">화면을 끌면 고개와 시선이 따라옵니다</p>
 <div class="row" id="act" role="group" aria-label="표정과 동작">
 <button id="talk" aria-pressed="false">말하기</button><button id="smile" aria-pressed="false">미소</button><button id="cool" aria-pressed="false">유혹</button><button id="wink">윙크</button><button id="wow">놀람</button></div>
 <div class="row" id="view" role="group" aria-label="화면 범위">
-<button data-v="face" aria-pressed="false">얼굴</button><button data-v="half" aria-pressed="true">상반신</button><button data-v="full" aria-pressed="false">전신</button><button id="auto" aria-pressed="true">자동</button></div>
+<button data-v="face" aria-pressed="false">얼굴</button><button data-v="half" aria-pressed="true">상반신</button><button data-v="full" aria-pressed="false">전신</button><button id="auto" aria-pressed="true">자동</button><button id="cam" aria-pressed="false">캠</button></div>
 </div>
 </main>
 <script>
@@ -314,6 +325,72 @@ let cam=null,vow='rest',amp=1,sylT=0,blink=1,bt=1.8,bp=-1,last=0,T=0,look=[0,0,0
 const YAW=.78;
 const VOW={rest:[33,.4,.4],a:[43.3,25.2,36.2],i:[45,9,15],u:[20,12,20],e:[44,15,26],o:[29,19,32]};
 
+const eC=[1,1];
+// ---------- 캠 모션 캡처 ----------
+// 얼굴 인식은 이 기기 안에서만 처리하며, 영상을 저장하거나 전송하지 않습니다.
+// 인식 도구: MediaPipe Face Mesh 0.4 (Google, Apache-2.0), mp 폴더의 파일을 '캠'을 누를 때만 불러옵니다.
+const FT={on:false,ok:false,t:-9,x:0,y:0,r:0,px:0,e:[1,1],gx:0,gy:0,h:0,w:0,s:0,b:[0,0]};
+let base=null,cal=[],euro={};
+const v3=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(...a),uni=a=>{const l=len(a)||1;return a.map(v=>v/l)},crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+// 떨림은 줄이고 빠른 움직임은 늦추지 않는 One Euro 필터
+const smooth=(k,v,dt,fc,beta)=>{const e=euro[k];if(!e){euro[k]={v,d:0};return v}const al=f=>{const r=2*Math.PI*f*dt;return r/(r+1)};e.d+=al(1)*((v-e.v)/dt-e.d);e.v+=al(fc+beta*Math.abs(e.d))*(v-e.v);return e.v};
+// 478개 지점 -> 고개 각도, 눈, 시선, 입, 눈썹 측정값. 거울처럼 보이도록 좌우를 뒤집어 계산합니다
+const measure=(lm,w,h)=>{
+  const P=i=>[w-lm[i].x*w,lm[i].y*h,lm[i].z*w],mid=(a,b)=>P(a).map((v,i)=>(v+P(b)[i])/2);
+  const ax_=uni(v3(P(33),P(263))),dn0=v3(P(152),P(10)),dn=uni(dn0.map((v,i)=>v-dot(dn0,ax_)*ax_[i])),fw=crs(ax_,dn).map(v=>-v),s=len(v3(P(33),P(263)));
+  const eye=(o,i,u,d)=>u.reduce((a,k,j)=>a+len(v3(P(k),P(d[j]))),0)/u.length/len(v3(P(o),P(i)));
+  const gaze=(o,i,c)=>{const m=mid(o,i),e=v3(P(c),m),l=len(v3(P(o),P(i)));return[dot(e,ax_)/l,dot(e,dn)/l]};
+  const g0=gaze(263,362,473),g1=gaze(33,133,468),near=fw[0]>0?0:1,g=near?g1:g0,sk=Math.abs(fw[0])>.3?1:.5,G=[0,1].map(i=>g[i]*sk+(near?g0:g1)[i]*(1-sk));
+  const up=(b,o,i)=>-dot(v3(P(b),mid(o,i)),dn)/s,nose=P(2);
+  return{x:Math.atan2(fw[0],-fw[2]),y:Math.asin(cl(fw[1],-1,1)),r:Math.atan2(ax_[1],ax_[0]),px:(nose[0]-w/2)/w,
+    e0:eye(263,362,[385,386,387],[380,374,373]),e1:eye(33,133,[160,159,158],[144,145,153]),gx:G[0],gy:G[1],
+    h:len(v3(P(13),P(14)))/s,w:len(v3(P(61),P(291)))/s,c:dot(v3(mid(61,291),nose),dn)/s,b0:up(334,263,362),b1:up(105,33,133)}};
+const drive=(m,t)=>{
+  const dt=cl(t-FT.t,.008,.2);FT.t=t;FT.ok=true;
+  // 처음 1초쯤은 편하게 정면을 보는 자세를 재서 기준으로 삼습니다
+  if(!base){cal.push(m);if(cal.length<12)return;base={};for(const k in m){const a=cal.map(c=>c[k]).sort((p,q)=>p-q);base[k]=a[Math.floor(a.length*(k[0]==='e'?.7:.5))]}cal=[];euro={};say('')}
+  const d=k=>m[k]-base[k],D=Math.PI/180;
+  FT.x=cl(smooth('x',d('x'),dt,1.4,6)/(21*D),-1.15,1.15);FT.y=cl(smooth('y',d('y'),dt,1.4,6)/(17*D),-1,1);FT.r=cl(smooth('r',d('r'),dt,1.4,6)*.8,-.24,.24);FT.px=smooth('p',d('px'),dt,1,4);
+  // 눈: 고개를 숙이면 원래 가늘어 보이므로 보정하고, 돌렸을 때는 카메라에 가까운 눈을 따릅니다
+  const cp=1-.16*Math.max(0,FT.y),op=k=>{const o=m['e'+k]/(base['e'+k]*cp);return o>1?1+cl((o-1.12)*.6,0,.12):sm(.36,.82,o)};
+  let a=op(0),b=op(1);const turn=Math.abs(d('x'))>14*D;
+  if(turn){if(d('x')>0)b=a;else a=b}else if(Math.abs(a-b)<.42)a=b=(a+b)/2;
+  FT.e=[a,b];
+  const lit=Math.min(a,b)>.45;if(lit){FT.gx=cl(smooth('gx',d('gx'),dt,1.6,8)*95,-15,15);FT.gy=cl(smooth('gy',d('gy'),dt,1.2,6)*70,-8,8)}
+  // 입: 벌린 정도, 좌우 너비, 입꼬리
+  FT.h=cl((smooth('h',m.h,dt,5,8)-Math.max(.012,base.h+.008))/.36);const w=smooth('w',m.w/base.w-1,dt,3,8);FT.w=cl(w,-.4,.4);
+  FT.s=sm(.18,.85,cl(-smooth('c',d('c'),dt,2,4)/.075,0,1)*.75+cl(w/.22,0,1)*.45);
+  FT.b=[0,1].map(k=>cl(-smooth('b'+k,d('b'+k),dt,1.5,5)*130,-11,6));
+};
+const say=t=>{$('cst').textContent=t;$('cst').hidden=!t};
+const lib=()=>new Promise((ok,no)=>{if(window.FaceMesh)return ok();const s=document.createElement('script');s.src='mp/face_mesh.js';s.onload=ok;s.onerror=no;document.head.append(s)});
+let mesh=null,vs=null,run=0,wl=null;
+const vid=$('vid');
+async function camOn(){
+  const me=++run;FT.on=true;FT.ok=false;FT.t=-9;base=null;cal=[];euro={};$('cam').setAttribute('aria-pressed',true);$('hint').hidden=true;$('cbox').hidden=$('ctl').hidden=false;say('카메라를 켜는 중입니다');
+  const stop=m=>{if(me===run){camOff();$('hint').hidden=false;$('hint').style.visibility='visible';$('hint').textContent=m}};
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return stop('이 앱에서는 카메라를 쓸 수 없습니다. Chrome이나 Safari로 열어 주세요.');
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}})}
+  catch(e){return stop(e.name==='NotAllowedError'?'카메라 권한이 꺼져 있습니다. 브라우저 설정에서 허용해 주세요.':e.name==='NotFoundError'?'연결된 카메라가 없습니다.':'카메라를 켜지 못했습니다. 다른 앱이 쓰고 있는지 확인해 주세요.')}
+  if(me!==run){st.getTracks().forEach(t=>t.stop());return}
+  vs=st;vid.srcObject=st;st.getVideoTracks()[0].addEventListener('ended',()=>stop('카메라 연결이 끊겼습니다. 캠을 다시 눌러 주세요.'));await vid.play().catch(()=>{});
+  say('얼굴 인식을 준비하는 중입니다');
+  try{if(!mesh){await lib();const f=new FaceMesh({locateFile:n=>'mp/'+n});f.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:.6,minTrackingConfidence:.6});await f.initialize();
+      f.onResults(r=>{if(!FT.on)return;const l=r.multiFaceLandmarks&&r.multiFaceLandmarks[0],t=performance.now()/1000;if(l&&l.length>=478){if(!base)say('정면을 편하게 봐 주세요');drive(measure(l,vid.videoWidth,vid.videoHeight),t)}else if(t-FT.t>.7){FT.ok=false;say('얼굴이 보이지 않습니다')}});mesh=f}}
+  catch(e){console.error(e);return stop('얼굴 인식을 불러오지 못했습니다. 연결을 확인하고 다시 눌러 주세요.')}
+  if(me!==run)return;say('얼굴을 찾고 있습니다');
+  try{wl=await navigator.wakeLock.request('screen')}catch(e){}
+  let seen=-1,bad=0;
+  while(me===run){
+    if(vid.readyState>=2&&vid.videoWidth&&vid.currentTime!==seen){seen=vid.currentTime;try{await mesh.send({image:vid});bad=0;if(FT.ok&&base)say('')}catch(e){if(++bad>20){console.error(e);mesh=null;return stop('얼굴 인식이 멈췄습니다. 캠을 다시 눌러 주세요.')}}}
+    await new Promise(r=>setTimeout(r,8));
+  }
+}
+function camOff(){run++;FT.on=FT.ok=false;if(vs)vs.getTracks().forEach(t=>t.stop());vs=null;vid.srcObject=null;if(wl)wl.release().catch(()=>{});wl=null;$('cam').setAttribute('aria-pressed',false);$('cbox').hidden=$('ctl').hidden=true}
+$('cam').addEventListener('click',()=>FT.on?camOff():camOn());
+$('zero').addEventListener('click',()=>{base=null;cal=[];say('정면을 편하게 봐 주세요')});
+$('eyeb').addEventListener('click',()=>{const h=$('cbox').classList.toggle('min');$('eyeb').textContent=h?'내 화면 보기':'내 화면 숨기기'});
+
 async function start(){
   const gl=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:true});
   if(!gl)return fail('이 브라우저에서는 움직임을 표시할 수 없습니다. 최신 Safari나 Chrome으로 열어 주세요.');
@@ -345,33 +422,40 @@ async function start(){
     T+=dt;let tx=0,ty=0,tr=0;
     // 목표: 손가락 > 자동(가끔 다른 곳을 봄) > 정면
     if((lookT-=dt)<0){const far=Math.random()<.3;look=[(Math.random()*2-1)*(far?.75:.32),(Math.random()*2-1)*(far?.5:.25),(Math.random()*2-1)*.045];lookT=1.6+Math.random()*3.2;if(far&&bt>.3)bt=.06}
-    if(S.ptr){tx=S.ptr[0];ty=S.ptr[1];tr=-tx*.03+tx*ty*.02}
+    const fc=FT.on&&FT.ok&&base&&!S.ptr;
+    if(fc){tx=FT.x;ty=FT.y;tr=FT.r}
+    else if(S.ptr){tx=S.ptr[0];ty=S.ptr[1];tr=-tx*.03+tx*ty*.02}
     else if(S.auto){tx=look[0]+.06*Math.sin(T*.8);ty=look[1]+.05*Math.sin(T*1.1+1);tr=look[2]-look[0]*.03+.012*Math.sin(T*.7)}
-    if(S.talk){ty+=.12*Math.sin(T*4.3)*Math.min(1,mb.v/18)+.05*Math.sin(T*2.1);tr+=.014*Math.sin(T*2.3)}
+    if(S.talk&&!fc){ty+=.12*Math.sin(T*4.3)*Math.min(1,mb.v/18)+.05*Math.sin(T*2.1);tr+=.014*Math.sin(T*2.3)}
     if(S.wow>0){S.wow-=dt;ty=-.35}
     // 유혹: 고개를 기울이고 눈을 반쯤 내려 뜹니다
     cool.to(S.cool&&S.wow<=0?1:0,dt);tr-=.115*cool.v;ty+=.10*cool.v;
+    yaw.k=pitch.k=fc?170:47;yaw.d=pitch.d=fc?24:11.7;roll.k=fc?130:34;roll.d=fc?21:9;   // 캠은 바로 따라오게, 손가락과 자동은 부드럽게
     const y0=yaw.s,l0=lean.s,b0=bob.s,p0=pitch.s;
     // 최대 각도: 좌우 30도 원화보다 살짝 안쪽(78%)에서 멈추고, 대각선은 합쳐서 그 범위를 넘지 않게 합니다
     const far=Math.max(1,Math.hypot(tx,ty*.8));tx/=far;ty/=far;
-    yaw.to(tx*YAW,dt);pitch.to(ty*.82,dt);yaw.v=cl(yaw.v,-YAW,YAW);roll.to(tr,dt);lean.to((S.auto&&!S.ptr?.008*Math.sin(T*.6):0)+yaw.v*.02,dt);bob.to(0,dt);
+    yaw.to(tx*YAW,dt);pitch.to(ty*.82,dt);yaw.v=cl(yaw.v,-YAW,YAW);roll.to(tr,dt);lean.to((S.auto&&!S.ptr?.008*Math.sin(T*.6):0)+yaw.v*.02+(fc?cl(FT.px*.12,-.03,.03)+roll.v*.1:0),dt);bob.to(0,dt);
     if((jitT-=dt)<0){jit=calm?[0,0]:[(Math.random()*2-1)*1.3,(Math.random()*2-1)*.8];jitT=.5+Math.random()*1.4}
     // 눈이 먼저 가고 고개가 뒤따릅니다
-    gx.to(cl((tx*YAW-yaw.v)*22+tx*7,-15,15)+jit[0],dt);gy.to(cl((ty*.82-pitch.v)*12+ty*4,-8,8)+jit[1],dt);
+    if(fc){gx.to(FT.gx+jit[0]*.5,dt);gy.to(FT.gy+jit[1]*.5,dt)}else{gx.to(cl((tx*YAW-yaw.v)*22+tx*7,-15,15)+jit[0],dt);gy.to(cl((ty*.82-pitch.v)*12+ty*4,-8,8)+jit[1],dt)}
+    for(const i of[0,1])eC[i]+=((fc?FT.e[i]:1)-eC[i])*(1-Math.exp(-dt*(fc?38:12)));
     const vx=yaw.s,ac=(yaw.s-y0)/dt,aB=(lean.s-l0)/dt*40+yaw.s*.35,aV=(bob.s-b0)/dt,tilt=roll.v+lean.v;
     pend.forEach((q,i)=>{const o=SWING[i],f=(o.h||0)*(ac+roll.s*5)*3.2+(o.b_||0)*aB*9+(i<3?-aV*.0016*(i?-1:1):aV*.0006*(i%2?1:-1)),m=i<3?.13:i===12?.2:i===3?.3:.35;
       q.s+=(-q.v*o.k-q.s*o.d+f*4)*dt;q.v=cl(q.v+q.s*dt,-m,m)});
     // 이중 진자: 뿌리는 고개 속도와 기울기에, 끝은 뿌리에 끌려갑니다
     for(const n in HAIR){const o=HAIR[n],q=str[n],t=cl((-vx*.95-roll.s*5-tilt*7+aV*.0004)*o.g,-34,34);
       q.as+=((t-q.a)*o.k1-q.as*o.d1)*dt;q.a+=q.as*dt;q.bs+=((q.a*1.15-q.b)*o.k2-q.bs*o.d2)*dt;q.b+=q.bs*dt}
-    skirt.to(-lean.s*420-yaw.s*5,dt);smile.to(S.smile?1:0,dt);wide.to(S.wow>0?1:0,dt);pupil.to(S.wow>0?-.08:S.smile?.04:.012*Math.sin(T*.9),dt);
-    if(bp>=0){bp+=dt;const e=x=>x*x*(3-2*x);blink=bp<.085?1-e(bp/.085):bp<.12?0:bp<.33?e((bp-.12)/.21):1;if(bp>=.33){bp=-1;blink=1;bt=Math.random()<.18?.1:1.6+Math.random()*3.6}}
+    skirt.to(-lean.s*420-yaw.s*5,dt);smile.to(S.smile?1:fc&&!S.cool?FT.s:0,dt);wide.to(S.wow>0?1:0,dt);pupil.to(S.wow>0?-.08:S.smile?.04:.012*Math.sin(T*.9),dt);
+    if(fc){bp=-1;blink=1}
+    else if(bp>=0){bp+=dt;const e=x=>x*x*(3-2*x);blink=bp<.085?1-e(bp/.085):bp<.12?0:bp<.33?e((bp-.12)/.21):1;if(bp>=.33){bp=-1;blink=1;bt=Math.random()<.18?.1:1.6+Math.random()*3.6}}
     else if(!calm&&S.wow<=0&&(bt-=dt)<0)bp=0;
     if(S.wink>0)S.wink-=dt;
     if(S.talk){if((sylT-=dt)<0){const rest=vow!=='rest'&&Math.random()<.2;vow=rest?'rest':'aiueoa'[Math.floor(Math.random()*6)];amp=.6+Math.random()*.4;sylT=rest?.08+Math.random()*.3:.10+Math.random()*.10}}else{vow=S.wow>0?'o':'rest';amp=S.wow>0?.65:1}
     const q=VOW[S.shape||vow],m=vow==='rest'&&!S.shape?1:amp;
-    mw.to(q[0]+smile.v*5+cool.v*4,dt);ma.to(q[1]*m,dt);mb.to(q[2]*m,dt);mc.to(1.2+smile.v*9+cool.v*12,dt);mo.to(S.talk||S.wow>0||S.smile||S.cool||S.shape?1:0,dt);
-    const tb=S.talk?1.8*Math.sin(T*3.1):0;bL.to(-8*wide.v-3*smile.v+tb,dt);bR.to(-8*wide.v-3*smile.v+tb*.7+(S.wink>0?4:0),dt);
+    if(fc&&!S.talk&&S.wow<=0){const h=FT.h;mw.to(cl(33+FT.w*42+h*11,18,48)+smile.v*4+cool.v*4,dt);ma.to(.4+26*Math.pow(h,.85),dt);mb.to(.4+37*Math.pow(h,.85),dt)}
+    else{mw.to(q[0]+smile.v*5+cool.v*4,dt);ma.to(q[1]*m,dt);mb.to(q[2]*m,dt)}
+    mc.to(1.2+smile.v*9+cool.v*12,dt);mo.to(S.talk||S.wow>0||S.smile||S.cool||S.shape?1:fc?Math.max(sm(.015,.07,FT.h),sm(.12,.4,FT.s),sm(.1,.2,-FT.w)):0,dt);
+    const tb=S.talk?1.8*Math.sin(T*3.1):0;bL.to(-8*wide.v-3*smile.v+tb+(fc?FT.b[0]:0),dt);bR.to(-8*wide.v-3*smile.v+tb*.7+(fc?FT.b[1]:0)+(S.wink>0?4:0),dt);
   };
   const draw=()=>{
     const dpr=Math.min(devicePixelRatio||1,2.5),w=stage.clientWidth,h=stage.clientHeight;
@@ -391,7 +475,7 @@ async function start(){
       gl.uniform1f(u('uJaw'),L.n==='face'?mb.v*mo.v*.13:0);
       gl.uniform2f(u('uMove'),0,L.brow===0?bL.v+cool.v*4:L.brow===1?bR.v+cool.v*1:L.n==='blush'?-smile.v*3-cool.v*2:0);
       if(p===PR.part){gl.uniform1f(u('uAl'),L.al||1);gl.uniform1i(u('uFx'),L.n==='body'?9:L.fx||0);if(L.r){gl.uniform4fv(u('uR'),L.r);gl.uniform4fv(u('uB'),L.b)}}
-      else if(L.eye){const r=L.eye==='R';gl.uniform1i(u('uSide'),r?1:0);gl.uniform4f(u('uEye'),cl(ob*(r?wk:1),0,1.16),cl(smile.v*.9+cool.v*.45+(r&&S.wink>0?.7*(1-wk):0)),0,0);gl.uniform4f(u('uLook'),gx.v,gy.v,1+pupil.v,0);gl.uniform2f(u('uGlint'),live?.8*Math.sin(T*7.3)+.4*Math.sin(T*12.7):0,live?.6*Math.sin(T*9.1):0)}
+      else if(L.eye){const r=L.eye==='R';gl.uniform1i(u('uSide'),r?1:0);gl.uniform4f(u('uEye'),cl(ob*(r?wk:1)*eC[r?1:0],0,1.18),cl(smile.v*.9+cool.v*.45+(r&&S.wink>0?.7*(1-wk):0)),0,0);gl.uniform4f(u('uLook'),gx.v,gy.v,1+pupil.v,0);gl.uniform2f(u('uGlint'),live?.8*Math.sin(T*7.3)+.4*Math.sin(T*12.7):0,live?.6*Math.sin(T*9.1):0)}
       else{gl.uniform4f(u('uMouth'),mw.v,Math.max(ma.v,.4),Math.max(mb.v,.4),mc.v);gl.uniform4f(u('uMouth2'),cl(mo.v),smile.v*1.5,cool.v*4,0)}
       gl.bindVertexArray(L.vao);gl.drawElements(gl.TRIANGLES,L.count,gl.UNSIGNED_INT,0);
     }
@@ -405,8 +489,8 @@ const aim=e=>{const r=cv.getBoundingClientRect(),fy=S.view==='full'?.2:S.view===
 let down=null;
 stage.addEventListener('pointerdown',()=>{$('hint').style.visibility='hidden'},true);
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);down=[e.clientX,e.clientY,performance.now()];aim(e)});
-cv.addEventListener('pointermove',e=>{if(down||e.pointerType==='mouse')aim(e)});
-const up=e=>{if(down&&performance.now()-down[2]<260&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<10){bob.s=-260;S.wink=0}down=null;if(e.pointerType!=='mouse')S.ptr=null};
+cv.addEventListener('pointermove',e=>{if(down||e.pointerType==='mouse'&&!FT.on)aim(e)});
+const up=e=>{if(down&&performance.now()-down[2]<260&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<10){bob.s=-260;S.wink=0}down=null;if(e.pointerType!=='mouse'||FT.on)S.ptr=null};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('pointerleave',()=>{if(!down)S.ptr=null});
 const tog=(id,k)=>$(id).addEventListener('click',()=>{S[k]=!S[k];$(id).setAttribute('aria-pressed',S[k])});
 tog('talk','talk');
