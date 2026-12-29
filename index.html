@@ -24,7 +24,9 @@ main:not([data-bg=night]) #sky{display:none}
 #gl{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #gl:active{cursor:grabbing}
 header{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;pointer-events:none}
-h1{margin:0;font-size:17px;font-weight:400;line-height:1.3;text-shadow:0 1px 8px #0006}
+h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#who{appearance:none;-webkit-appearance:none;height:44px;padding:0 38px 0 18px;border:0;border-radius:22px;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23c9b0ea' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 16px center;color:var(--milk);font:inherit;pointer-events:auto;cursor:pointer}
+#who:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #bg{display:flex;pointer-events:auto}
 #bg button{width:44px;height:44px;padding:9px;background:none;border:0;cursor:pointer}
 #bg i{display:block;width:26px;height:26px;border-radius:50%;background:var(--c);border:2px solid #ffffff70}
@@ -39,7 +41,7 @@ h1{margin:0;font-size:17px;font-weight:400;line-height:1.3;text-shadow:0 1px 8px
 <g fill="#cdb8ea" id="st"></g>
 </svg>
 <canvas id="gl" role="img" aria-label="토끼 귀를 한 은발 캐릭터. 끌면 고개와 시선이 움직입니다."></canvas>
-<header><h1>토끼 버츄얼 시제품</h1><div id="bg" role="group" aria-label="배경색">
+<header><h1>토끼 버츄얼 시제품</h1><select id="who" aria-label="캐릭터 선택" autocomplete="off"><option value="index.html" selected>토끼 버츄얼</option><option value="cat/index.html">고양이 버츄얼</option></select><div id="bg" role="group" aria-label="배경색">
 <button data-bg="night" aria-pressed="true" aria-label="달밤 배경"><i style="--c:#2b1f35"></i></button>
 <button data-bg="lilac" aria-pressed="false" aria-label="연보라 배경"><i style="--c:#b79bdf"></i></button>
 <button data-bg="green" aria-pressed="false" aria-label="크로마키 초록 배경"><i style="--c:#00b140"></i></button>
@@ -573,6 +575,10 @@ if(window.documentPictureInPicture&&!LIVE){
     w.addEventListener('pagehide',()=>{win=window;box=stage;cv.style.cssText=vid.style.cssText='';stage.insertBefore(cv,home);vp.insertBefore(vid,vhome);if(vid.srcObject)vid.play().catch(()=>{});stage.classList.remove('out');$('pip').setAttribute('aria-pressed',false);$('pip').textContent='작은 창으로 띄우기';go()},{once:true});
   });
 }
+// 캐릭터 선택: 고른 캐릭터의 페이지로 이동합니다
+const who=$('who'),here=who.value;
+who.addEventListener('change',()=>{location.href=who.value});
+addEventListener('pageshow',()=>{who.value=here});   // 뒤로 가기로 돌아왔을 때 목록을 지금 캐릭터로 맞춥니다
 start().catch(e=>{console.error(e);fail('시작하지 못했습니다. 새로고침해 주세요.')});
 }
 </script>
