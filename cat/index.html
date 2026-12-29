@@ -251,7 +251,7 @@ void main(){
 }`};
 
 // ---------- 불러오기 ----------
-const FILE='parts.webp?v=1.0',SIZE=922546;
+const FILE='parts.webp?v=1.1',SIZE=922080;
 async function load(){
   const r=await fetch(FILE);if(!r.ok)throw Error(FILE);const rd=r.body.getReader(),ch=[];let got=0;
   for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('bar').value=cl(got/SIZE)}
