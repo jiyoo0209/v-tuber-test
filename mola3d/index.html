@@ -14,13 +14,13 @@ button{height:46px;border:0;border-radius:12px;background:#ecebf8;color:#3d3f6b;
 #credit{position:absolute;left:14px;bottom:10px;font-size:11px;color:#6a6c92;text-decoration:none}
 #vid{position:absolute;right:14px;top:14px;width:96px;border-radius:12px;transform:scaleX(-1);box-shadow:0 1px 6px #3d3f6b33;background:#000}#vid[hidden],#cst[hidden]{display:none}#cst{position:absolute;left:50%;top:68px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);padding:8px 14px;border-radius:18px;background:#3f4270e6;color:#fff;font-size:14px;text-align:center}
 </style></head><body>
-<div id="stage"><main id="view" role="img" aria-label="은백색 양갈래 땋은 머리에 개복치를 얹고 후드 재킷과 세일러복을 입은 만화풍 3D 전신 캐릭터. 홀로그램 비닐 겉옷, 남색 세일러 깃과 치마, 하늘색 운동화까지 채색됨"><div id="msg">모델을 불러오는 중입니다</div></main><select id="who" aria-label="캐릭터 선택" autocomplete="off"><option value="../index.html">토끼 버츄얼</option><option value="../cat/index.html">고양이 버츄얼</option><option value="../mola/index.html">개복치 버츄얼</option><option value="index.html" selected>개복치 3D</option></select><a id="credit" href="https://mocap.cs.sfu.ca" target="_blank" rel="noopener">동작 데이터: mocap.cs.sfu.ca</a><video id="vid" playsinline muted hidden></video><div id="cst" role="status" hidden></div><div id="act"><button id="zero" hidden>정면 다시 맞추기</button><button id="cam" aria-pressed="false">캠</button><button id="move" aria-pressed="false">점프 동작</button></div></div>
+<div id="stage"><main id="view" role="img" aria-label="은백색 양갈래 땋은 머리에 개복치를 얹고 후드 재킷과 세일러복을 입은 만화풍 3D 전신 캐릭터. 홀로그램 비닐 겉옷, 남색 세일러 깃과 치마, 하늘색 운동화까지 채색됨"><div id="msg">모델을 불러오는 중입니다</div></main><select id="who" aria-label="캐릭터 선택" autocomplete="off"><option value="../index.html">토끼 버츄얼</option><option value="../cat/index.html">고양이 버츄얼</option><option value="../mola/index.html">개복치 버츄얼</option><option value="index.html" selected>개복치 3D</option></select><a id="credit" href="https://mocap.cs.sfu.ca" target="_blank" rel="noopener">동작 데이터: mocap.cs.sfu.ca</a><video id="vid" playsinline muted hidden></video><div id="cst" role="status" hidden></div><div id="act"><button id="zero" hidden>정면 다시 맞추기</button><button id="cam" aria-pressed="false">캠</button><button id="talk" aria-pressed="false">말하기</button><button id="move" aria-pressed="false">점프 동작</button></div></div>
 <nav><p>끌면 회전, 두 손가락으로 확대 · 캠 영상은 저장하지 않습니다</p><div id="btns"><button data-a="0">정면</button><button data-a="40">반측면</button><button data-a="90">측면</button><button data-a="180">후면</button><button data-a="0" data-lip="1">얼굴</button></div></nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="model.js?v=6.1"></script>
 <script src="body.js?v=6.1"></script>
 <script src="hair.js?v=6.1"></script>
-<script src="rig.js?v=6.1"></script>
+<script src="rig.js?v=6.1"></script><script src="expr.js?v=6.3"></script>
 <script>
 {
 document.getElementById('who').addEventListener('change',e=>{location.href=e.target.value});
@@ -36,11 +36,48 @@ const boot=()=>{let left=4,dirty=true;
   g.setAttribute('att',new THREE.BufferAttribute(new Uint8Array(bytes(MODEL.att)),4,true));
   g.addGroup(0,MODEL.cut,0);g.addGroup(MODEL.cut,g.index.count-MODEL.cut,1);
   // 앞에서 비춘 그림과 만화식 음영
-  const U={mv:{value:0}};for(const k in MODEL.tex){const t=new THREE.Texture();t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;U[k]={value:t};const im=new Image();im.onload=()=>{t.image=im;t.needsUpdate=true;dirty=true;left--;if(!left)msg.remove()};im.src=MODEL.tex[k]}
+  const U={mv:{value:0},ex:{value:new THREE.Vector4(0,0,0,1)}};let left2=0;{let n=0;for(const k in EXPR.tex){const t=new THREE.Texture();t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;U[k]={value:t};const im=new Image();im.onload=()=>{t.image=im;t.needsUpdate=true;if(++n===3)left2=1};im.src=EXPR.tex[k]}}      // ex: 표정, left2: 표정 그림을 다 불러왔는지
+  for(const k in MODEL.tex){const t=new THREE.Texture();t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;U[k]={value:t};const im=new Image();im.onload=()=>{t.image=im;t.needsUpdate=true;dirty=true;left--;if(!left)msg.remove()};im.src=MODEL.tex[k]}
   const vs=`attribute vec4 att;attribute vec3 ori;attribute vec2 band;varying vec2 bn;varying vec4 q;varying vec3 p,n,e;varying float wy;void main(){q=att;bn=band;p=ori;wy=position.y;n=normal;vec4 m=modelViewMatrix*vec4(position,1.);e=normalize(cameraPosition-position);gl_Position=projectionMatrix*m;}`;
   const fs=`precision highp float;varying vec4 q;varying vec3 p,n,e;varying float wy;varying vec2 bn;uniform sampler2D face,lash,white,iris,shoe;uniform float mv;varying vec2 ww;
   const vec3 SN=vec3(0.47281,0.88040,-0.03668);
   vec3 h(float r,float g,float b){return vec3(r,g,b)/255.;}
+  uniform sampler2D skin,shut,eyem;uniform vec4 ex;
+  // ---- 표정(ex: 왼눈 감김, 오른눈 감김, 입 벌림, 입 너비) ----
+  float lineU(float x){x=(clamp(x,173.,304.)-240.)/70.;return ((((((83.9456)*x+(13.6589))*x+(-64.0973))*x+(-1.0563))*x+(48.7603))*x+(0.2919))*x+(728.5764);}
+  float drop(float x){x=(clamp(x,108.,326.)-240.)/70.;return (((((3.5117)*x+(9.8358))*x+(-10.4866))*x+(-51.5181))*x+(-3.0554))*x+(75.5831);}      // 다 감을 때 윗눈꺼풀이 내려오는 거리
+  float lineL(float x){x=(clamp(x,173.,304.)-240.)/70.;return ((((((-53.8822)*x+(-25.9950))*x+(25.1838))*x+(29.6874))*x+(-29.9080))*x+(-3.8738))*x+(827.9097);}
+  vec4 mixA(vec4 a,vec4 b,float k){float A=mix(a.a,b.a,k);return vec4(mix(a.rgb*a.a,b.rgb*b.a,k)/max(A,.0001),A);}
+  vec4 overA(vec4 a,vec4 b){float A=a.a+b.a*(1.-a.a);return vec4((a.rgb*a.a+b.rgb*b.a*(1.-a.a))/max(A,.0001),A);}
+  vec4 bare(vec2 f){return texture2D(skin,vec2((f.x-84.)/600.,1.-(f.y-600.)/420.));}
+  float eyeD(vec2 f,float m){return(texture2D(eyem,vec2((m-100.)/232.,1.-(f.y-590.)/264.)).r-.5)*80.;}      // 눈 테두리까지 거리(밖이 +)
+  float cover(vec2 f,float m,float k){float U=lineU(m),D=drop(m),Lo=lineL(m),y0=U+k*D,y1=mix(Lo,min(Lo,U+D),k*k);return max(1.-smoothstep(y0-1.,y0+.6,f.y),smoothstep(y1-.6,y1+1.,f.y));}      // 눈꺼풀에 덮인 정도
+  vec4 lashT(vec2 f){float rt=step(384.,f.x);vec4 t=texture2D(lash,vec2((f.x-mix(100.,436.,rt))/232.*.5+.5*rt,1.-(f.y-590.)/264.));if(f.y<591.||f.y>853.)t.a=0.;return t;}
+  vec4 lids(vec2 f,float m,float k){
+    float U=lineU(m),D=drop(m),Lo=lineL(m),d=k*D,sp=mix(805.,790.,smoothstep(178.,196.,m));
+    vec2 a=vec2(f.x,f.y-d),b=vec2(f.x,f.y+k*k*max(0.,Lo-U-D));vec4 up=lashT(a);up.a*=step(688.,a.y)*step(a.y,sp);vec4 lo=lashT(b);lo.a*=step(sp,b.y)*(1.-smoothstep(.45,.85,k));vec4 br=lashT(f);br.a*=step(f.y,688.);
+    float w=smoothstep(.70,.84,k),rt=step(384.,f.x);up.a*=1.-smoothstep(.80,.93,k);vec4 cl=texture2D(shut,vec2((f.x-mix(100.,436.,rt))/232.*.5+.5*rt,1.-(f.y+(1.-k)*D-730.)/110.));cl.a*=w*step(731.,f.y+(1.-k)*D)*step(f.y,838.);
+    vec4 s=bare(f);s=vec4(mix(h(255.,239.,237.),s.rgb,s.a),cover(f,m,k)*mix(1.-smoothstep(1.,5.,eyeD(f,m)),1.-smoothstep(24.,38.,eyeD(f,m)),smoothstep(U,U-6.,f.y)*smoothstep(0.,.25,k))*smoothstep(0.,.03,k));
+    return overA(overA(cl,overA(up,lo)),overA(br,s));}
+  float mB(float u,float o,float s){return(4.5*(1.-min(u*u,1.))+0.)*s+35.*o*pow(max(0.,1.-pow(abs(u),2.4)),.64);}
+  vec4 mouthP(vec4 t,vec2 f){      // 벌린 입: 받은 그림의 색과 모양(윗니, 작은 송곳니, 혀, 아랫입술)
+    float o=ex.z,g=smoothstep(0.,.045,o),x=f.x-384.,ax=abs(x),s=smoothstep(0.,.5,o),W=mix(60.,48.,s)*mix(1.,ex.w,smoothstep(0.,.3,o)),u=x/W,u2=u*u;
+    vec4 bs=bare(f);bs=mixA(bs,vec4(h(255.,238.,236.),1.),.85*(1.-smoothstep(.55,1.,length(vec2(x/92.,(f.y-986.)/44.)))));t=mixA(t,bs,g*step(ax,92.)*step(938.,f.y));
+    float T=mix(974.5-8.2*u2-3.5*u2*u2*u2,961.5+4.5*u2,s),yy=f.y-T,h_=mB(u,o,s),e=.012,sl=(mB(u+e,o,s)-mB(u-e,o,s))/(2.*e*W),dB=(h_-yy)/sqrt(1.+sl*sl),in_=smoothstep(-.4,.5,min(yy,dB))*step(ax,W);
+    float hc=mB(0.,o,s),T0=mix(974.5,961.5,s);vec3 c=h(112.,42.,58.);
+    float a=min(5.5,hc*.24),ry=max((hc-a)*.5+.6,.5);vec2 q=vec2(x/(W*.81),(f.y-(T0+a+ry))/ry);float r=pow(pow(abs(q.x),2.25)+pow(abs(q.y),2.25),1./2.25),ln2=1.2/ry;
+    vec3 tg=mix(h(228.,143.,151.),h(241.,177.,183.),smoothstep(-.05,.03,q.y+.55-.60*q.x*q.x));tg=mix(tg,h(240.,166.,172.),(1.-smoothstep(.0,.6,length(q-vec2(0.,.75))))*.8);
+    c=mix(c,h(132.,40.,66.),1.-smoothstep(1.+ln2,1.+ln2*2.,r));c=mix(c,tg,1.-smoothstep(1.-ln2*.3,1.+ln2*.5,r));
+    float tu=u/.64,th=min(6.8,hc*.27)*(1.-tu*tu);c=mix(c,h(132.,40.,66.),(1.-smoothstep(th+.7,th+1.5,yy))*step(abs(tu),1.05));c=mix(c,h(255.,253.,253.),(1.-smoothstep(th-.4,th+.4,yy))*step(abs(tu),1.));      // 윗니
+    float fh=min(4.6,hc*.2);c=mix(c,h(255.,250.,250.),1.-smoothstep(.85,1.1,length(vec2((abs(u)-.70)*W/3.6,(yy-.8)/max(fh,.2)))));      // 송곳니
+    float lw=mix(1.8,1.15,s)+.5*smoothstep(.6,1.,abs(u)),ln=1.-smoothstep(lw-.4,lw+.5,min(yy+.3,dB+.1));c=mix(c,h(122.,34.,54.),ln*mix(1.,.72+.28*smoothstep(.12,.40,abs(u)),s));
+    float out_=1.-smoothstep(.5,1.5,length(vec2(max(ax-W+1.,0.),max(max(-yy,yy-h_),0.))));vec4 m=vec4(mix(h(122.,34.,54.),c,in_),max(in_,out_)*g);      // 선은 모양 바깥으로 조금 나와 입꼬리를 둥글게 마감
+    float lx=ax/mix(40.,25.,s),ld=mix(16.,8.,s)*pow(max(0.,1.-lx*lx),.8),ly=yy-h_;vec4 lp=vec4(mix(h(255.,186.,192.),h(255.,208.,210.),clamp(ly/8.,0.,1.)),smoothstep(-.5,.5,ly)*(1.-smoothstep(ld-2.4,ld+.6,ly))*step(lx,1.)*.92*g);
+    lp.rgb=mix(lp.rgb,h(255.,249.,248.),1.-smoothstep(.8,1.1,length(vec2(x/5.2,(ly-3.8)/2.6))));
+    return overA(m,overA(lp,t));}
+  vec4 faceX(vec4 t,vec2 f,float m){float k=f.x<384.?ex.x:ex.y;
+    if(k>0.&&f.y>690.&&f.y<852.&&m>101.&&m<331.)t=mixA(t,bare(f),cover(f,m,k)*smoothstep(0.,.2,k)*(1.-smoothstep(12.,15.,eyeD(f,m))));
+    if(ex.z>0.&&f.y>930.&&f.y<1045.&&abs(f.x-384.)<90.)t=mouthP(t,f);return t;}
   // ---- 옷감 ----
   float hs(vec3 v){v=fract(v*vec3(.1031,.1030,.0973));v+=dot(v,v.yxz+33.33);return fract((v.x+v.y)*v.z);}
   float ns(vec3 v){vec3 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -102,10 +139,10 @@ const boot=()=>{let left=4,dirty=true;
         c=mix(c,vec3(1.),smoothstep(7.,4.,abs(P.x-222.+(P.y-2850.)*.05))*smoothstep(2700.,2790.,P.y)*smoothstep(3010.,2920.,P.y)*step(1120.,P.z)*.55);
         sh=max(sh,.75*smoothstep(2694.,2688.,P.y-.10*abs(P.x-190.))*step(2500.,P.y));sh=max(sh,.6*smoothstep(.45,.62,q.y)*step(P.y,2420.)*step(1400.,P.y));c=mix(c,s1,smoothstep(.38,.60,q.y)*.55);b=max(b,1165.);}
       vec3 nk=mix(s3,s2,smoothstep(1100.,1200.,b));c=mix(c,nk,sh*.92);
-      vec4 t=texture2D(face,vec2((f.x-84.)/600.,1.-(f.y-600.)/820.));float fr=smoothstep(.02,.30,N.z)*step(.3,p.z);
+      vec4 t=texture2D(face,vec2((f.x-84.)/600.,1.-(f.y-600.)/820.));if(ex.x+ex.y+ex.z>0.)t=faceX(t,f,m);float fr=smoothstep(.02,.30,N.z)*step(.3,p.z);
       if(f.x<84.||f.x>684.||f.y<602.||f.y>1418.)fr=0.;if(part>5.5&&f.y<1235.)fr=0.;c=mix(c,t.rgb,t.a*fr);
     }
-    else if(part<2.5){c=texture2D(white,vec2((m-84.)/300.,1.-(f.y-600.)/260.)).rgb;}
+    else if(part<2.5){c=texture2D(white,vec2((m-84.)/300.,1.-(f.y-600.)/260.)).rgb;float k=f.x<384.?ex.x:ex.y;if(k>0.){vec4 s=bare(f);c=mix(c,mix(h(255.,239.,237.),s.rgb,s.a),cover(f,m,k));}}
     else if(part<3.5){c=h(246.,244.,253.);vec3 L=normalize(vec3(-.35,.8,.55));float l=dot(N,L);c=mix(c,h(214.,209.,236.),smoothstep(.45,.25,l));c=mix(c,h(186.,180.,220.),smoothstep(-.1,-.35,l));}
     else if(part>8.5){
       vec3 V=gl_FrontFacing?N:-N,P=vec3(abs(p.x)*100./1.385,1052.+(f.y-1052.)/1.385,1100.+(p.z*100.+36.)/1.385);float ao=q.y*(1.-.88*mv*step(8.5,part)*step(part,9.5)),l=dot(V,normalize(E*.5+vec3(0,.85,0)-S*.45));nv=dot(V,E);
@@ -173,8 +210,8 @@ const boot=()=>{let left=4,dirty=true;
       else if(part<24.5)c=paint(w0,w1,w2,w3,V,E,S,p,ao,.6);
       else{float g=dot(V,normalize(-S*.5+vec3(0,.6,0)+E*.55));c=mix(y2,y1,smoothstep(.25,.50,g));c=mix(c,h(255.,240.,160.),smoothstep(.62,.70,g));c=mix(c,h(255.,251.,220.),smoothstep(.86,.90,g));vec2 sv=vec2(p.x*100./1.385,P.y-1428.);float sa=atan(sv.x,-sv.y),sr=length(sv),k5=abs(fract(sa/1.256637+.5)-.5)*1.256637;c=mix(c,h(255.,253.,232.),(1.-smoothstep(1.,2.2,sr*sin(k5)))*step(k5,1.)*.9);c=mix(c,y2,(1.-smoothstep(.8,1.8,sr*sin(.628318-k5)))*.55);}
     }
-    else if(part>4.5){float rt=step(384.,f.x);vec4 t=texture2D(lash,vec2((f.x-mix(100.,436.,rt))/232.*.5+.5*rt,1.-(f.y-590.)/264.));c=t.rgb;al=t.a;if(al<.02)discard;}
-    else{float rt=step(384.,f.x);vec4 t=texture2D(iris,vec2((f.x-mix(194.,472.,rt))/102.*.5+.5*rt,1.-(f.y-732.)/94.));c=t.rgb;al=t.a;if(al<.02)discard;}
+    else if(part>4.5){float rt=step(384.,f.x);vec4 t=texture2D(lash,vec2((f.x-mix(100.,436.,rt))/232.*.5+.5*rt,1.-(f.y-590.)/264.));float k=f.x<384.?ex.x:ex.y;if(k>0.)t=lids(f,m,k);c=t.rgb;al=t.a;if(al<.02)discard;}
+    else{float rt=step(384.,f.x);vec4 t=texture2D(iris,vec2((f.x-mix(194.,472.,rt))/102.*.5+.5*rt,1.-(f.y-732.)/94.));c=t.rgb;al=t.a;float k=f.x<384.?ex.x:ex.y;if(k>0.)al*=1.-cover(f,m,k);if(al<.02)discard;}
     gl_FragColor=vec4(c,al);}`;
   {const t=new THREE.Texture();t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;U.shoe={value:t};const im=new Image();im.onload=()=>{t.image=im;t.needsUpdate=true;dirty=true};im.src=BODY.tex}
   const base=new THREE.ShaderMaterial({uniforms:U,vertexShader:vs,fragmentShader:fs,side:THREE.DoubleSide}),eye=base.clone();eye.uniforms=U;eye.transparent=true;eye.depthWrite=false;
@@ -242,7 +279,7 @@ const boot=()=>{let left=4,dirty=true;
     fragmentShader:`precision highp float;varying vec4 q;varying float y;void main(){float m=floor(q.x*255.+.5);if(m>26.5&&m<27.5||m>36.5)discard;vec3 c=m<28.5?mix(vec3(.47,.42,.60),vec3(.25,.47,.60),smoothstep(-2.4,-7.4,y)):m<29.5||m>32.5&&m<33.5?vec3(.13,.40,.56):m<31.5?vec3(.50,.52,.78):m<32.5?vec3(.62,.38,.10):vec3(.27,.30,.50);gl_FragColor=vec4(c,1.);}`});
   const hm=new THREE.Mesh(hg,hmat),ho=new THREE.Mesh(hg,hline);hm.frustumCulled=ho.frustumCulled=false;scene.add(hm,ho);
   // 흔들림: 바람 단추, 그리고 끌어서 돌릴 때 머리카락이 한 박자 늦게 따라오는 용수철
-  let last=0;const hairStep=()=>{const now=performance.now()/1000,dt=Math.min(.04,Math.max(.001,now-last));last=now;moveStep(dt);HU.wind.value+=(windT-HU.wind.value)*Math.min(1,dt*3);if(HU.wind.value>.003){HU.tm.value+=dt;dirty=true}else if(!windT)HU.wind.value=0;
+  let last=0;const hairStep=()=>{const now=performance.now()/1000,dt=Math.min(.04,Math.max(.001,now-last));last=now;moveStep(dt);exprStep(dt);HU.wind.value+=(windT-HU.wind.value)*Math.min(1,dt*3);if(HU.wind.value>.003){HU.tm.value+=dt;dirty=true}else if(!windT)HU.wind.value=0;
     const L=HU.lag;lagv+=-spin*9;spin=0;lagv+=(-L.value*70-lagv*7)*dt;L.value=Math.max(-1.2,Math.min(1.2,L.value+lagv*dt));if(Math.abs(L.value)+Math.abs(lagv)>.002)dirty=true;else L.value=lagv=0};
   // ---- 뼈대: 관절 21개의 회전으로 얼굴, 몸, 머리카락을 함께 움직임 ----
   const NB=21,RJ=RIG.j,PA=RIG.pa,RQ=new Int16Array(bytes(RIG.q||'')),RT=new Float32Array(bytes(RIG.rt||'')),BM=Array.from({length:NB*3},(_,i)=>new THREE.Vector4(i%3===0?1:0,i%3===1?1:0,i%3===2?1:0,0)),RU={B:{value:BM},sk:{value:new THREE.Vector3()},fl:{value:new THREE.Vector2()},lf:{value:new THREE.Vector2()}};
@@ -333,6 +370,38 @@ const boot=()=>{let left=4,dirty=true;
   for(const n of['pointerup','pointercancel'])box.addEventListener(n,e=>{P.delete(e.pointerId);pd=0});
   box.addEventListener('wheel',e=>{e.preventDefault();e.shiftKey?pan(-e.deltaY):setZoom(tz*Math.exp(-e.deltaY*.0012),e.clientY);mark(null)},{passive:false});
   btn.forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.a*Math.PI/180;taz=t+Math.round((taz-t)/(2*Math.PI))*2*Math.PI;tel=.05;tlip=b.dataset.lip?1:0;tz=tlip?dist(1)/(41*Math.max(1,.62/cam.aspect)/1.72):1;tty=tlip?3.1:-16.6;mark(b)}));
+  // ---------- 표정: 눈 감기, 입 벌리기 ----------
+  // 얼굴 모델과 원래 채색(model.js)은 그대로 두고, 눈을 감거나 입을 벌릴 때만 그 위에 겹쳐 그림. 값이 0이면 원래 얼굴과 완전히 같음
+  const FX={v:[0,0],to:[0,0],m:{v:0,s:0,to:0},w:{v:1,s:0,to:1},talk:0,syl:0,bp:-1,bt:2.2,ok:0,t:-9},fcl=(v,a,b)=>Math.max(a,Math.min(b,v)),fsm=(a,b,v)=>{v=fcl((v-a)/(b-a),0,1);return v*v*(3-2*v)};
+  const VOW=[[1.02,1.0],[1.12,.40],[.72,.42],[1.08,.66],[.76,.80],[1.02,.85]];      // 아 이 우 에 오 아: 입 너비, 벌린 정도
+  // 캠: 눈이 떠 있는 정도와 입 벌린 정도를 재는 기준값
+  let fb0=null,fbc=[],lids={},hist={},wkT=0,slow=1,seenShut=.45,shut0=null;try{const v=parseFloat(localStorage.getItem('shut0'));if(v>=0&&v<.9)shut0=v}catch(e){}
+  const faceReset=()=>{fb0=null;fbc=[];lids={};hist={};wkT=0;slow=1;FX.ok=0};
+  // 감는 기준과 뜨는 기준을 다르게 두어 떨림에 깜빡이지 않게 함
+  const lid=(k,o,t,dt)=>{const s=lids[k]||(lids[k]={c:false,t:-9,open:1,sg:.03,lvl:1,p:o}),z=shut0===null?seenShut:shut0,at=z+(1-z)*.46;
+    if(!s.c){const drop=o<s.open-Math.max(.13,3.2*s.sg),sure=o<z+(1-z)*.253;if(o<at&&(drop||sure)&&(t-s.t>.18||sure)){s.c=true;s.t=t;s.lvl=o}else{s.sg+=(Math.min(.12,Math.abs(o-s.p))-s.sg)*(1-Math.exp(-dt/2));s.open+=(fcl(o,.4,1.3)-s.open)*(1-Math.exp(-dt/.45))}}
+    else{s.lvl=Math.min(s.lvl,o);if(k==='b'&&s.lvl<seenShut&&shut0===null)seenShut+=(s.lvl-seenShut)*.12;if(t-s.t>.07&&o>s.lvl+Math.max(.10,(Math.max(s.open,at+.05)-s.lvl)*.5)){s.c=false;s.t=t}}
+    s.p=o;return s.c};
+  // P: 거울처럼 뒤집은 얼굴 점, ax 눈을 잇는 방향, dn 턱 방향, yaw·pitch 고개 각도
+  const onExpr=(P,ax,dn,yaw,pitch,t)=>{const dt=fcl(t-FX.t,.008,.2);FX.t=t;const V=(a,b)=>P(a).sub(P(b)),s=V(33,263).length(),eye=(o,i,u,d)=>u.reduce((a,k,j)=>a+Math.max(0,V(d[j],k).dot(dn)),0)/u.length/V(o,i).length();
+    const m={e0:eye(263,362,[385,386,387],[380,374,373]),e1:eye(33,133,[160,159,158],[144,145,153]),h:V(13,14).length()/s,w:V(61,291).length()/s,x:yaw,y:pitch};
+    if(!fb0){fbc.push(m);if(fbc.length<12)return;fb0={};for(const k in m){const a=fbc.map(c=>c[k]).sort((p,q)=>p-q);fb0[k]=a[Math.floor(a.length*(k[0]==='e'?.7:.5))]}fbc=[];lids={};hist={}}
+    const md=(k,v)=>{const h=hist[k]||(hist[k]=[]);h.push(v);if(h.length>3)h.shift();return[...h].sort((p,q)=>p-q)[h.length>>1]},dx=m.x-fb0.x,cp=1-.16*fcl((m.y-fb0.y)/.3,0,1),side=fcl((Math.abs(dx)*57.3-8)/10,0,1),raw=k=>md('e'+k,m['e'+k]/(fb0['e'+k]*cp));
+    const o0=raw(0),o1=raw(1),avg=(o0+o1)/2,o=avg+((dx>0?o1:o0)-avg)*side;      // 고개를 돌리면 카메라에 가까운 눈을 봄
+    if(!(lids.b&&lids.b.c)&&o>.8&&o<1.35)for(const k of[0,1])fb0['e'+k]*=1+fcl((k?o1:o0)-1,-.3,.3)*(1-Math.exp(-dt/6));
+    const both=lid('b',o,t,dt),l0=lid('0',o0,t,dt),l1=lid('1',o1,t,dt);wkT=side<.4&&Math.abs(o0-o1)>.3&&Math.max(o0,o1)>.72&&l0!==l1?wkT+dt:0;
+    if(!both)slow+=(fcl(o,.4,1.3)-slow)*(1-Math.exp(-dt/.5));const nr=.30*(1-fsm(.45,.72,slow));      // 눈을 가늘게 뜨면 조금만 내려옴
+    FX.to=wkT>.1?[l0?1:nr,l1?1:nr]:both?[1,1]:[nr,nr];
+    FX.m.to=Math.pow(fcl((euro('mh',m.h,dt,5,8)-Math.max(.012,fb0.h+.010))/.34,0,1),.8);FX.w.to=fcl(1+fcl(euro('mw',m.w/fb0.w-1,dt,3,8),-.4,.4)*.8,.66,1.16);FX.ok=1};
+  const exprStep=dt=>{const now=performance.now()/1000,live=CM.on&&FX.ok&&now-FX.t<.7;if(!left2)return;
+    if(live){FX.bp=-1;FX.bt=1.5}
+    else{      // 캠이 없을 때는 스스로 깜빡임
+      FX.w.to=1;FX.m.to=0;let b=0;if(FX.bp>=0){FX.bp+=dt;const p=FX.bp,e=x=>x*x*(3-2*x);b=p<.075?e(p/.075):p<.125?1:p<.32?1-e((p-.125)/.195):0;if(p>=.32){FX.bp=-1;FX.bt=Math.random()<.16?.12:2+Math.random()*3.6}}else if((FX.bt-=dt)<0)FX.bp=0;FX.to=[b,b];
+      if(FX.talk){if((FX.syl-=dt)<0){const r=!FX.rest&&Math.random()<.22;FX.rest=r;FX.vw=r?[1,0]:VOW[Math.floor(Math.random()*6)];FX.amp=.6+Math.random()*.4;FX.syl=r?.10+Math.random()*.28:.10+Math.random()*.10}FX.w.to=FX.vw[0];FX.m.to=FX.vw[1]*FX.amp}}
+    for(const i of[0,1]){const f=live?1-Math.exp(-dt*36):1;FX.v[i]+=(FX.to[i]-FX.v[i])*f;if(FX.v[i]<.004&&FX.to[i]===0)FX.v[i]=0}
+    for(const o of[FX.m,FX.w]){const n=Math.max(1,Math.ceil(dt*120)),h=dt/n;for(let i=0;i<n;i++){o.s+=((o.to-o.v)*420-o.s*36)*h;o.v+=o.s*h}}if(FX.m.to===0&&Math.abs(FX.m.v)<.004&&Math.abs(FX.m.s)<.05){FX.m.v=0;FX.m.s=0}
+    const u=U.ex.value,a=[FX.v[0],FX.v[1],Math.max(0,Math.min(1.1,FX.m.v)),FX.w.v];if(a.some((v,i)=>Math.abs(v-u.getComponent(i))>.0008)||a[0]+a[1]+a[2]===0&&u.x+u.y+u.z>0){u.set(...a);dirty=true}};
+  {const b=document.getElementById('talk');b.addEventListener('click',()=>{FX.talk=FX.talk?0:1;FX.syl=0;b.setAttribute('aria-pressed',!!FX.talk);b.textContent=FX.talk?'말 멈추기':'말하기'})}
   // ---------- 캠 모션 캡처 ----------
   // 얼굴과 몸 인식은 이 기기 안에서만 처리하며, 영상을 저장하거나 전송하지 않습니다.
   // 인식 도구: MediaPipe Face Mesh, Pose (Google, Apache-2.0). '캠'을 누를 때만 ../mp 폴더에서 불러옵니다.
@@ -345,7 +414,7 @@ const boot=()=>{let left=4,dirty=true;
   const HD={to:[0,0,0],v:[0,0,0]},TO={to:[0,0,0],v:[0,0,0]},HX={to:0,v:0},HY={to:0,v:0};let fT=-9,pT=-9,fB=null,fC=[],pB=null,pC=[];
   const eul=new THREE.Euler(),Qh=new QT(),Qc=new QT(),qa=new QT(),a1=new V3(),a2=new V3(),a3=new V3(),a4=new V3(),rd=(b,c)=>a4.copy(J[c]).sub(J[b]).normalize();
   // 얼굴 478점 → 고개 각도. 거울처럼 보이도록 좌우를 뒤집어 계산
-  const onFace=(lm,w,h,t)=>{const P=i=>new V3(w-lm[i].x*w,lm[i].y*h,lm[i].z*w),ax=P(33).sub(P(263)).normalize(),dn=P(152).sub(P(10));dn.addScaledVector(ax,-dn.dot(ax)).normalize();const fw=new V3().crossVectors(ax,dn).negate(),m=[Math.atan2(fw.x,-fw.z),Math.asin(cl(fw.y,-1,1)),Math.atan2(ax.y,ax.x)],dt=cl(t-fT,.008,.2);fT=t;
+  const onFace=(lm,w,h,t)=>{const P=i=>new V3(w-lm[i].x*w,lm[i].y*h,lm[i].z*w),ax=P(33).sub(P(263)).normalize(),dn=P(152).sub(P(10));dn.addScaledVector(ax,-dn.dot(ax)).normalize();const fw=new V3().crossVectors(ax,dn).negate(),m=[Math.atan2(fw.x,-fw.z),Math.asin(cl(fw.y,-1,1)),Math.atan2(ax.y,ax.x)],dt=cl(t-fT,.008,.2);fT=t;onExpr(P,ax,dn,m[0],m[1],t);
     if(!fB){fC.push(m);if(fC.length<12)return;fB=[0,1,2].map(i=>med(fC.map(c=>c[i])));fC=[]}
     HD.to=[cl(euro('hx',m[0]-fB[0],dt,1.4,6),-.95,.95),cl(euro('hy',m[1]-fB[1],dt,1.4,6),-.55,.55),cl(euro('hr',m[2]-fB[2],dt,1.4,6),-.6,.6)]};
   // 몸 33점 → 몸통, 팔, 다리. 사용자의 오른쪽이 화면에서도 오른쪽(캐릭터의 왼쪽)에 오도록 뒤집음
@@ -384,11 +453,11 @@ const boot=()=>{let left=4,dirty=true;
     for(let b=0;b<NB;b++)put(BM,b*3,q[b],wp[b],J[b])};
   // ---- 카메라 켜고 끄기 ----
   const vid=$i('vid'),cb=$i('cam'),cst=$i('cst'),zero=$i('zero');let run=0,face=null,body=null,strm=null,wl=null;const say=m=>{cst.textContent=m;cst.hidden=!m};
-  const js=(n,g)=>new Promise((ok,no)=>{if(window[g])return ok();const s=document.createElement('script');s.src='../mp/'+n;s.onload=ok;s.onerror=no;document.head.append(s)}),recal=()=>{fB=pB=null;fC=[];pC=[];for(const k in eu)delete eu[k]};
-  const camOff=m=>{run++;CM.on=false;if(strm)strm.getTracks().forEach(t=>t.stop());strm=null;vid.srcObject=null;vid.hidden=zero.hidden=true;if(wl)wl.release().catch(()=>{});wl=null;cb.setAttribute('aria-pressed',false);cb.textContent='캠';ren.setPixelRatio(Math.min(devicePixelRatio||1,2));size();say(m||'');if(m)setTimeout(()=>{if(cst.textContent===m)say('')},6000);dirty=true};
+  const js=(n,g)=>new Promise((ok,no)=>{if(window[g])return ok();const s=document.createElement('script');s.src='../mp/'+n;s.onload=ok;s.onerror=no;document.head.append(s)}),recal=()=>{faceReset();fB=pB=null;fC=[];pC=[];for(const k in eu)delete eu[k]};
+  const camOff=m=>{run++;CM.on=false;if(strm)strm.getTracks().forEach(t=>t.stop());strm=null;vid.srcObject=null;vid.hidden=zero.hidden=true;if(wl)wl.release().catch(()=>{});wl=null;cb.setAttribute('aria-pressed',false);cb.textContent='캠';$i('talk').hidden=false;ren.setPixelRatio(Math.min(devicePixelRatio||1,2));size();say(m||'');if(m)setTimeout(()=>{if(cst.textContent===m)say('')},6000);dirty=true};
   const camOn=async()=>{const me=++run;const stop=m=>{if(me===run)camOff(m)};
     if(mo){mo=0;mb.setAttribute('aria-pressed',false);mb.textContent='점프 동작'}recal();fT=pT=-9;if(CM.k===0){mk=0;pose(0,0);chainReset();hp.copy(wp[4]);h1.set(0,0,0);bp.copy(wp[0]);b1.set(0,0,0)}
-    CM.on=true;cb.setAttribute('aria-pressed',true);cb.textContent='캠 끄기';taz=Math.round(az/(2*Math.PI))*2*Math.PI;tel=.04;tlip=0;tz=1.5;tty=-7.5;mark(null);dirty=true;say('카메라를 켜는 중입니다');
+    CM.on=true;cb.setAttribute('aria-pressed',true);cb.textContent='캠 끄기';if(FX.talk)$i('talk').click();$i('talk').hidden=true;taz=Math.round(az/(2*Math.PI))*2*Math.PI;tel=.04;tlip=0;tz=1.5;tty=-7.5;mark(null);dirty=true;say('카메라를 켜는 중입니다');
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return stop('이 앱에서는 카메라를 쓸 수 없습니다. Chrome이나 Safari로 열어 주세요.');
     let st;try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}})}
     catch(e){return stop(e.name==='NotAllowedError'?'카메라 권한이 꺼져 있습니다. 브라우저 설정에서 허용해 주세요.':e.name==='NotFoundError'?'연결된 카메라가 없습니다.':'카메라를 켜지 못했습니다. 다른 앱이 쓰고 있는지 확인해 주세요.')}
