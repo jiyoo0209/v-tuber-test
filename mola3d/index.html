@@ -11,14 +11,15 @@ nav div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-w
 button{height:46px;border:0;border-radius:12px;background:#ecebf8;color:#3d3f6b;font:600 15px/1 inherit;font-family:inherit;cursor:pointer}button[aria-pressed=true]{background:#3f4270;color:#fff}button:focus-visible{outline:3px solid #9ecbff;outline-offset:2px}
 #act{position:absolute;right:14px;bottom:14px;display:grid;gap:8px}#act [hidden]{display:none}#act button{height:42px;padding:0 16px;border-radius:21px;background:#ffffffd9;box-shadow:0 1px 6px #3d3f6b33}#act button[aria-pressed=true]{background:#3f4270;color:#fff}
 #who{position:absolute;left:14px;top:14px;height:42px;padding:0 14px;border:0;border-radius:21px;background:#ffffffd9;color:#3d3f6b;box-shadow:0 1px 6px #3d3f6b33;font:600 15px/1 inherit;font-family:inherit}
+#credit{position:absolute;left:14px;bottom:10px;font-size:11px;color:#6a6c92;text-decoration:none}
 </style></head><body>
-<div id="stage"><main id="view" role="img" aria-label="은백색 양갈래 땋은 머리에 개복치를 얹고 후드 재킷과 세일러복을 입은 만화풍 3D 전신 캐릭터. 홀로그램 비닐 겉옷, 남색 세일러 깃과 치마, 하늘색 운동화까지 채색됨"><div id="msg">모델을 불러오는 중입니다</div></main><select id="who" aria-label="캐릭터 선택" autocomplete="off"><option value="../index.html">토끼 버츄얼</option><option value="../cat/index.html">고양이 버츄얼</option><option value="../mola/index.html">개복치 버츄얼</option><option value="index.html" selected>개복치 3D</option></select><div id="act"><button id="move" aria-pressed="false">점프 동작</button><button id="wind" aria-pressed="false">머리 흔들기</button></div></div>
+<div id="stage"><main id="view" role="img" aria-label="은백색 양갈래 땋은 머리에 개복치를 얹고 후드 재킷과 세일러복을 입은 만화풍 3D 전신 캐릭터. 홀로그램 비닐 겉옷, 남색 세일러 깃과 치마, 하늘색 운동화까지 채색됨"><div id="msg">모델을 불러오는 중입니다</div></main><select id="who" aria-label="캐릭터 선택" autocomplete="off"><option value="../index.html">토끼 버츄얼</option><option value="../cat/index.html">고양이 버츄얼</option><option value="../mola/index.html">개복치 버츄얼</option><option value="index.html" selected>개복치 3D</option></select><a id="credit" href="https://mocap.cs.sfu.ca" target="_blank" rel="noopener">동작 데이터: mocap.cs.sfu.ca</a><div id="act"><button id="move" aria-pressed="false">점프 동작</button></div></div>
 <nav><p>끌면 돌아가고, 두 손가락으로 확대하거나 위아래로 옮깁니다</p><div id="btns"><button data-a="0">정면</button><button data-a="40">반측면</button><button data-a="90">측면</button><button data-a="180">후면</button><button data-a="0" data-lip="1">얼굴</button></div></nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="model.js"></script>
-<script src="body.js"></script>
-<script src="hair.js"></script>
-<script src="rig.js"></script>
+<script src="model.js?v=6.1"></script>
+<script src="body.js?v=6.1"></script>
+<script src="hair.js?v=6.1"></script>
+<script src="rig.js?v=6.1"></script>
 <script>
 {
 document.getElementById('who').addEventListener('change',e=>{location.href=e.target.value});
@@ -239,7 +240,6 @@ const boot=()=>{let left=4,dirty=true;
   const hline=new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:HU,vertexShader:SWAY+`uniform float w;varying vec4 q;varying float y;void main(){q=att;float m=att.x*255.;float k=m>27.5&&m<28.5?.45:m>26.5&&m<27.5?0.:m>35.5&&m<36.5?.9:m>33.5&&m<35.5?1.5:m>29.5?1.15:1.;k*=mix(1.,.55,smoothstep(.75,1.,att.z)*step(m,28.5))*(m<26.5?smoothstep(.0,.14,att.z)*.85+.15:1.);y=position.y;vec3 p=sway(position);p+=hN(normal)*w*k;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader:`precision highp float;varying vec4 q;varying float y;void main(){float m=floor(q.x*255.+.5);if(m>26.5&&m<27.5||m>36.5)discard;vec3 c=m<28.5?mix(vec3(.47,.42,.60),vec3(.25,.47,.60),smoothstep(-2.4,-7.4,y)):m<29.5||m>32.5&&m<33.5?vec3(.13,.40,.56):m<31.5?vec3(.50,.52,.78):m<32.5?vec3(.62,.38,.10):vec3(.27,.30,.50);gl_FragColor=vec4(c,1.);}`});
   const hm=new THREE.Mesh(hg,hmat),ho=new THREE.Mesh(hg,hline);hm.frustumCulled=ho.frustumCulled=false;scene.add(hm,ho);
-  const wb=document.getElementById('wind');wb.addEventListener('click',()=>{windT=windT?0:1;wb.setAttribute('aria-pressed',!!windT);dirty=true});
   // 흔들림: 바람 단추, 그리고 끌어서 돌릴 때 머리카락이 한 박자 늦게 따라오는 용수철
   let last=0;const hairStep=()=>{const now=performance.now()/1000,dt=Math.min(.04,Math.max(.001,now-last));last=now;moveStep(dt);HU.wind.value+=(windT-HU.wind.value)*Math.min(1,dt*3);if(HU.wind.value>.003){HU.tm.value+=dt;dirty=true}else if(!windT)HU.wind.value=0;
     const L=HU.lag;lagv+=-spin*9;spin=0;lagv+=(-L.value*70-lagv*7)*dt;L.value=Math.max(-1.2,Math.min(1.2,L.value+lagv*dt));if(Math.abs(L.value)+Math.abs(lagv)>.002)dirty=true;else L.value=lagv=0};
